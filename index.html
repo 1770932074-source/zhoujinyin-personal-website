@@ -460,27 +460,33 @@ a.card-media{display:block;text-decoration:none;}
 .card-media img.zoomable,.g-main img.zoomable{cursor:zoom-in;}
 .img-lightbox{
   position:fixed;inset:0;background:rgba(8,12,16,.93);display:none;
-  align-items:center;justify-content:center;z-index:10000;
+  align-items:center;justify-content:center;z-index:10000;overflow:hidden;
   padding:52px 24px 32px;backdrop-filter:blur(8px);
 }
 .img-lightbox.open{display:flex;animation:fadeIn .2s ease;}
 .img-lightbox-stage{
-  position:relative;display:inline-flex;max-width:min(1200px,94vw);max-height:84vh;
+  position:relative;display:inline-flex;max-width:min(1200px,94vw);max-height:84vh;z-index:1;
 }
 .img-lightbox-stage img{
   max-width:min(1200px,94vw);max-height:84vh;width:auto;height:auto;display:block;
   border-radius:10px;box-shadow:0 30px 80px rgba(0,0,0,.6);
   pointer-events:none;user-select:none;
+  transform-origin:center center;will-change:transform;
 }
 .img-lightbox-wm{
-  position:absolute;inset:0;border-radius:10px;overflow:hidden;pointer-events:none;
+  position:absolute;inset:0;pointer-events:none;z-index:2;
   background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='180'%3E%3Ctext x='20' y='100' fill='rgba(255,255,255,0.10)' font-size='15' font-family='sans-serif' transform='rotate(-24 150 90)'%3E%C2%A9 周锦茵 Zhou Jinyin%3C/text%3E%3C/svg%3E");
   background-repeat:repeat;
+}
+.img-lightbox-hint{
+  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;
+  color:rgba(255,255,255,.62);font-size:12.5px;font-weight:500;letter-spacing:.02em;
+  pointer-events:none;text-align:center;max-width:92vw;line-height:1.5;
 }
 .img-lightbox-close{
   position:absolute;top:16px;right:20px;background:none;border:none;color:#fff;
   cursor:pointer;padding:8px;border-radius:8px;display:flex;align-items:center;justify-content:center;
-  transition:background .2s;z-index:2;
+  transition:background .2s;z-index:3;
 }
 .img-lightbox-close:hover{background:rgba(255,255,255,.14);}
 .img-lightbox-close svg{width:22px;height:22px;}
@@ -1439,7 +1445,7 @@ a.card-media{display:block;text-decoration:none;}
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && modal.classList.contains('open')) closeVideo(); });
   })();
 
-  /* Image lightbox + download deterrent */
+  /* Image lightbox + wheel zoom + download deterrent */
   (function(){
     var lb = document.createElement('div');
     lb.className = 'img-lightbox';
@@ -1449,22 +1455,53 @@ a.card-media{display:block;text-decoration:none;}
       '</button>' +
       '<div class="img-lightbox-stage">' +
         '<img alt="" draggable="false">' +
-        '<div class="img-lightbox-wm" aria-hidden="true"></div>' +
-      '</div>';
+      '</div>' +
+      '<div class="img-lightbox-wm" aria-hidden="true"></div>' +
+      '<div class="img-lightbox-hint">滚动滚轮放大 · 按住拖动查看 &nbsp;|&nbsp; Scroll to zoom · Drag to pan</div>';
     document.body.appendChild(lb);
     var lbImg = lb.querySelector('img');
 
+    var scale = 1, tx = 0, ty = 0;
+    var dragging = false, startX = 0, startY = 0, startTx = 0, startTy = 0, moved = 0;
+
+    function applyTransform(){
+      lbImg.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+      lbImg.style.cursor = dragging ? 'grabbing' : (scale > 1 ? 'grab' : 'zoom-in');
+    }
+    function resetZoom(){
+      scale = 1; tx = 0; ty = 0; dragging = false; moved = 0;
+      applyTransform();
+    }
     function openLightbox(src, alt){
       if (!src) return;
       lbImg.src = src;
       lbImg.alt = alt || '';
+      resetZoom();
       lb.classList.add('open');
       document.body.style.overflow = 'hidden';
     }
     function closeLightbox(){
       lb.classList.remove('open');
       lbImg.removeAttribute('src');
+      lbImg.style.transform = '';
       document.body.style.overflow = '';
+      resetZoom();
+    }
+
+    /* zoom towards the cursor */
+    function zoomAt(clientX, clientY, nextScale){
+      nextScale = Math.min(6, Math.max(1, nextScale));
+      if (Math.abs(nextScale - scale) < 0.0001) return;
+      var rect = lb.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var vx = (clientX - cx - tx) / scale;
+      var vy = (clientY - cy - ty) / scale;
+      tx = tx + (scale - nextScale) * vx;
+      ty = ty + (scale - nextScale) * vy;
+      scale = nextScale;
+      if (scale <= 1) { scale = 1; tx = 0; ty = 0; }
+      applyTransform();
     }
 
     document.querySelectorAll('.card-media img, .g-main img').forEach(function(el){
@@ -1477,9 +1514,44 @@ a.card-media{display:block;text-decoration:none;}
       });
     });
 
+    lb.addEventListener('wheel', function(e){
+      if (!lb.classList.contains('open')) return;
+      e.preventDefault();
+      zoomAt(e.clientX, e.clientY, scale * (e.deltaY < 0 ? 1.18 : 1 / 1.18));
+    }, { passive: false });
+
+    lb.addEventListener('mousedown', function(e){
+      if (e.target.closest('.img-lightbox-close')) return;
+      moved = 0;
+      if (scale <= 1) return;
+      dragging = true;
+      startX = e.clientX; startY = e.clientY; startTx = tx; startTy = ty;
+      applyTransform();
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', function(e){
+      if (!dragging) return;
+      tx = startTx + (e.clientX - startX);
+      ty = startTy + (e.clientY - startY);
+      moved = Math.max(moved, Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY));
+      applyTransform();
+    });
+    window.addEventListener('mouseup', function(){
+      if (!dragging) return;
+      dragging = false;
+      applyTransform();
+    });
+
+    lb.addEventListener('dblclick', function(e){
+      if (e.target.closest('.img-lightbox-close')) return;
+      if (scale > 1) resetZoom();
+      else zoomAt(e.clientX, e.clientY, 2.5);
+    });
+
     lb.querySelector('.img-lightbox-close').addEventListener('click', closeLightbox);
     lb.addEventListener('click', function(e){
-      if (e.target === lb || e.target.classList.contains('img-lightbox-stage')) closeLightbox();
+      if (moved > 6) return;
+      if (e.target === lb) closeLightbox();
     });
     document.addEventListener('keydown', function(e){
       if (e.key === 'Escape' && lb.classList.contains('open')) closeLightbox();
