@@ -453,6 +453,37 @@ a.card-media{display:block;text-decoration:none;}
   .play-icon svg{width:20px;height:20px;}
   .video-modal-close{top:-40px;}
 }
+/* ---- Image lightbox + download deterrent ---- */
+.card-media img,.g-main img,.mixed-gallery .g-el,.img-lightbox img{
+  -webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+.card-media img.zoomable,.g-main img.zoomable{cursor:zoom-in;}
+.img-lightbox{
+  position:fixed;inset:0;background:rgba(8,12,16,.93);display:none;
+  align-items:center;justify-content:center;z-index:10000;
+  padding:52px 24px 32px;backdrop-filter:blur(8px);
+}
+.img-lightbox.open{display:flex;animation:fadeIn .2s ease;}
+.img-lightbox-stage{
+  position:relative;display:inline-flex;max-width:min(1200px,94vw);max-height:84vh;
+}
+.img-lightbox-stage img{
+  max-width:min(1200px,94vw);max-height:84vh;width:auto;height:auto;display:block;
+  border-radius:10px;box-shadow:0 30px 80px rgba(0,0,0,.6);
+  pointer-events:none;user-select:none;
+}
+.img-lightbox-wm{
+  position:absolute;inset:0;border-radius:10px;overflow:hidden;pointer-events:none;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='180'%3E%3Ctext x='20' y='100' fill='rgba(255,255,255,0.10)' font-size='15' font-family='sans-serif' transform='rotate(-24 150 90)'%3E%C2%A9 周锦茵 Zhou Jinyin%3C/text%3E%3C/svg%3E");
+  background-repeat:repeat;
+}
+.img-lightbox-close{
+  position:absolute;top:16px;right:20px;background:none;border:none;color:#fff;
+  cursor:pointer;padding:8px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  transition:background .2s;z-index:2;
+}
+.img-lightbox-close:hover{background:rgba(255,255,255,.14);}
+.img-lightbox-close svg{width:22px;height:22px;}
 </style>
 </head>
 <body>
@@ -1406,6 +1437,61 @@ a.card-media{display:block;text-decoration:none;}
     modal.querySelector('.video-modal-close').addEventListener('click', closeVideo);
     modal.addEventListener('click', function(e){ if(e.target === modal) closeVideo(); });
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && modal.classList.contains('open')) closeVideo(); });
+  })();
+
+  /* Image lightbox + download deterrent */
+  (function(){
+    var lb = document.createElement('div');
+    lb.className = 'img-lightbox';
+    lb.innerHTML =
+      '<button class="img-lightbox-close" aria-label="Close">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+      '</button>' +
+      '<div class="img-lightbox-stage">' +
+        '<img alt="" draggable="false">' +
+        '<div class="img-lightbox-wm" aria-hidden="true"></div>' +
+      '</div>';
+    document.body.appendChild(lb);
+    var lbImg = lb.querySelector('img');
+
+    function openLightbox(src, alt){
+      if (!src) return;
+      lbImg.src = src;
+      lbImg.alt = alt || '';
+      lb.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeLightbox(){
+      lb.classList.remove('open');
+      lbImg.removeAttribute('src');
+      document.body.style.overflow = '';
+    }
+
+    document.querySelectorAll('.card-media img, .g-main img').forEach(function(el){
+      if (el.closest('.playable, a, .g-thumb')) return;
+      el.classList.add('zoomable');
+      el.setAttribute('draggable', 'false');
+      el.addEventListener('click', function(e){
+        e.preventDefault();
+        openLightbox(el.currentSrc || el.src, el.alt);
+      });
+    });
+
+    lb.querySelector('.img-lightbox-close').addEventListener('click', closeLightbox);
+    lb.addEventListener('click', function(e){
+      if (e.target === lb || e.target.classList.contains('img-lightbox-stage')) closeLightbox();
+    });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && lb.classList.contains('open')) closeLightbox();
+    });
+
+    /* block save / drag / long-press menu on images */
+    document.addEventListener('contextmenu', function(e){
+      if (e.target.tagName === 'IMG' || e.target.closest('.img-lightbox')) e.preventDefault();
+    });
+    document.addEventListener('dragstart', function(e){
+      if (e.target.tagName === 'IMG') e.preventDefault();
+    });
   })();
 })();
 </script>
