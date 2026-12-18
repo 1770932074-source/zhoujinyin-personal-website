@@ -410,6 +410,49 @@ a.card-media{display:block;text-decoration:none;}
   html{scroll-behavior:auto;}
   .reveal{opacity:1;transform:none;}
 }
+/* Video play button on card */
+.card-media.playable{position:relative;cursor:pointer;}
+.card-media.playable::after{
+  content:"";position:absolute;inset:0;background:rgba(0,0,0,.18);
+  opacity:0;transition:opacity .25s ease;pointer-events:none;
+}
+.card-media.playable:hover::after{opacity:1;}
+.play-icon{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:64px;height:64px;border-radius:50%;
+  background:rgba(0,0,0,.72);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .25s ease,transform .25s ease;
+  backdrop-filter:blur(4px);z-index:2;pointer-events:none;
+}
+.card-media.playable:hover .play-icon{opacity:1;transform:translate(-50%,-50%) scale(1.05);}
+.play-icon svg{width:26px;height:26px;margin-left:3px;}
+/* Video modal */
+.video-modal{
+  position:fixed;inset:0;background:rgba(10,14,20,.88);
+  display:none;align-items:center;justify-content:center;z-index:9999;
+  padding:24px;backdrop-filter:blur(6px);
+}
+.video-modal.open{display:flex;animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.video-modal-inner{
+  position:relative;width:min(960px,100%);aspect-ratio:16/9;
+  background:#000;border-radius:12px;overflow:hidden;
+  box-shadow:0 30px 80px rgba(0,0,0,.55);
+}
+.video-modal iframe{width:100%;height:100%;border:0;display:block;}
+.video-modal-close{
+  position:absolute;top:-44px;right:0;background:none;border:none;
+  color:#fff;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px;
+  padding:6px 12px;border-radius:6px;transition:background .2s;
+}
+.video-modal-close:hover{background:rgba(255,255,255,.12);}
+.video-modal-close svg{width:16px;height:16px;}
+@media (max-width:640px){
+  .play-icon{width:52px;height:52px;}
+  .play-icon svg{width:20px;height:20px;}
+  .video-modal-close{top:-40px;}
+}
 </style>
 </head>
 <body>
@@ -804,14 +847,21 @@ a.card-media{display:block;text-decoration:none;}
         </article>
 
         <article class="card reveal d1" data-cat="media">
-          <div class="card-media">
+          <div class="card-media playable" data-bvid="BV1DBUazjEaa">
             <img src="assets/news-feature-cover.png" alt="News feature broadcast still — reporter Zhou Jinyin covering a story at a Shenzhen metro station" loading="lazy" />
             <span class="card-cat" data-i18n="w9.cat">Video Production</span>
+            <div class="play-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </div>
           </div>
           <div class="card-body">
             <h3 data-i18n="w9.h3">5-Minute News Feature · End to End</h3>
             <p data-i18n="w9.p">A 5-minute news feature I produced from start to finish — sourcing the story, shooting on location, and editing the final cut with subtitles and color grading. Full video available on request.</p>
             <div class="card-tags"><span data-i18n="w9.t1">Reporting</span><span data-i18n="w9.t2">Shooting</span><span data-i18n="w9.t3">Editing</span></div>
+            <button class="watch-video-btn" data-bvid="BV1DBUazjEaa" data-i18n="w9.watch" style="margin-top:12px;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#0d1117;color:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;font-size:13px;cursor:pointer;transition:background .2s;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              Watch full video
+            </button>
           </div>
         </article>
 
@@ -1071,6 +1121,8 @@ a.card-media{display:block;text-decoration:none;}
     'w9.t1': {en: `Reporting`, zh: `采访`},
     'w9.t2': {en: `Shooting`, zh: `拍摄`},
     'w9.t3': {en: `Editing`, zh: `剪辑`},
+    'w9.watch': {en: `Watch full video`, zh: `观看完整视频`},
+    'video.close': {en: `Close`, zh: `关闭`},
 
     'contact.eyebrow': {en: `Contact`, zh: `联系方式`},
     'contact.title': {en: `Let's make something click`, zh: `期待你的消息`},
@@ -1319,6 +1371,43 @@ a.card-media{display:block;text-decoration:none;}
 
   /* Apply saved / default language */
   applyLang(LANG);
+
+  /* Video modal */
+  (function(){
+    var modal = document.createElement('div');
+    modal.className = 'video-modal';
+    modal.innerHTML =
+      '<div class="video-modal-inner">' +
+        '<button class="video-modal-close" aria-label="Close">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+          '<span data-i18n="video.close">Close</span>' +
+        '</button>' +
+        '<iframe allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>' +
+      '</div>';
+    document.body.appendChild(modal);
+    var iframe = modal.querySelector('iframe');
+
+    function openVideo(bvid){
+      iframe.src = 'https://player.bilibili.com/player.html?bvid=' + bvid + '&page=1&high_quality=1';
+      modal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeVideo(){
+      modal.classList.remove('open');
+      iframe.src = '';
+      document.body.style.overflow = '';
+    }
+
+    document.querySelectorAll('.card-media.playable, .watch-video-btn').forEach(function(el){
+      el.addEventListener('click', function(e){
+        e.preventDefault();
+        openVideo(el.getAttribute('data-bvid'));
+      });
+    });
+    modal.querySelector('.video-modal-close').addEventListener('click', closeVideo);
+    modal.addEventListener('click', function(e){ if(e.target === modal) closeVideo(); });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && modal.classList.contains('open')) closeVideo(); });
+  })();
 })();
 </script>
 </body>
